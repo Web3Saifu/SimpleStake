@@ -334,3 +334,5 @@ These commands report tool versions and display the project plans. Application s
 Plan -> explicit phase approval -> implementation -> verification and learning -> explicit acceptance. The next phase requires a separate instruction. The owner can invoke `P` to authorize the documented learning-commit/private-GitHub workflow; no such operation has occurred yet.
 
 Never place private keys or seed phrases in project documents, frontend variables, or public artifacts. Keep wallet signing user-controlled and use only disposable local accounts or a separate testnet wallet.
+
+
