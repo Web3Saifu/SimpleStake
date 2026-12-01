@@ -2,27 +2,62 @@
 
 An educational ERC-20 staking dApp built one human-approved phase at a time.
 
-The planned application lets users connect MetaMask, approve and stake STK, withdraw their deposits, earn and claim RWD, and view pool/schedule information. It uses one pool, two test tokens, and one dashboard.
+Connect a test wallet, approve STK for the pool, stake STK, and claim RWD. The dashboard shows your balance, allowance, deposit, earned rewards and the reward schedule.
 
 ## Current state
 
-The dashboard displays the connected wallet's STK balance on Anvil. The public [deployment record](deployments/31337.json) identifies the latest local token pair. Phase 10 verification used a simulated wallet in Edge. Real MetaMask verification is still open.
+The local workflow was tested on Anvil, including the dashboard with a simulated wallet. Public Sepolia deployment, real MetaMask verification, external dependency advisory checks and an independent audit remain open.
 
 This project is educational, not production-ready or independently audited. Mainnet deployment is excluded.
 
-## Run the frontend
+## Run the local demo
 
-Phase 09 adds MetaMask connection controls for local Anvil (chain ID 31337). The production build and missing-wallet message were verified. Connection and network switching still need browser verification.
-
-From the repository root in PowerShell:
+You need Git, Foundry, Node.js and npm. The version table below lists the recorded versions. Run these commands once from the repository root:
 
 ```powershell
-cd frontend
-npm ci
-npm run dev -- --host 127.0.0.1
+git submodule update --init
+forge build --root contracts
+npm.cmd --prefix frontend ci
 ```
 
-Open the URL Vite prints. Type `12.50` and click **Clear amount**. The input event updates React state and the preview receives the draft through its `amount` prop. Refreshing the page clears the draft. Run `npm run build` for the TypeScript check and production bundle.
+1. In a separate terminal, start the local blockchain and leave it running.
+
+   ```powershell
+   anvil --host 127.0.0.1 --port 8558 --chain-id 31337
+   ```
+
+2. From the repository root, run the setup script. It deploys STK, RWD and the pool, funds a one-day schedule at 1 RWD per second, and gives the learner 10 test STK. It replaces the dashboard's [active deployment record](deployments/31337-rewards-active.json) with the verified receipts from this node.
+
+   ```powershell
+   $env:NO_PROXY = '127.0.0.1,localhost'
+   powershell -NoProfile -ExecutionPolicy RemoteSigned -File contracts/script/StartLocalDemo.ps1
+   ```
+
+   The default learner is Anvil account index 1, the second listed account. Use it only in a disposable wallet profile on this local chain. If you already have a separate disposable MetaMask account, pass its public address with `-Learner 0x...` to fund it with 10 STK and 1 local ETH. Keep keys and recovery phrases private.
+
+3. Start the frontend and open the address Vite prints. In MetaMask, select the funded account and configure the network with chain ID `31337` and RPC URL `http://127.0.0.1:8558`.
+
+   ```powershell
+   npm.cmd --prefix frontend run dev -- --host 127.0.0.1
+   ```
+
+4. Enter **5 STK**, click **Approve STK**, and wait for confirmation. Click **Stake**, then enter **2 STK** and click **Withdraw**. You should see 7 STK in your wallet and 3 STK in your deposit. Let another block be mined and try **Claim RWD** when earned rewards are positive.
+
+### If the demo stops working
+
+- **Wrong network or deployment.** Check both the chain ID and the RPC URL. Different Anvil nodes can share chain ID 31337.
+- **Pool data unavailable after Anvil restarts.** The old receipts belong to the previous in-memory chain. On a fresh node, rerun setup and restart the frontend.
+- **Confirmed transaction, stale balances.** Click **Refresh pool data**. This retries the read and sends no transaction.
+- **Earned RWD stays flat.** Anvil needs a later block. On your disposable node, you can mine one with `cast rpc evm_mine --rpc-url http://127.0.0.1:8558`.
+- **Schedule ended.** You can still withdraw and claim from that chain. To practise new stakes, set up a fresh disposable node.
+
+### Run the checks
+
+```powershell
+forge test --root contracts
+forge fmt --root contracts --check
+npm.cmd --prefix frontend run build
+```
 
 ## Start here
 
@@ -42,11 +77,15 @@ cast call $stkRecord.tokens.STK.address 'balanceOf(address)(uint256)' $account -
 | [AGENTS.md](AGENTS.md) | How the AI should work and which actions need approval. |
 | [LEARNING_LOG.md](LEARNING_LOG.md) | Actual decisions, verification evidence, and learning status. |
 
-## Planned architecture and stack
+## How the dashboard and contracts work together
 
-React/TypeScript/Vite dashboard -> wagmi/viem -> RPC reads or MetaMask-signed transactions -> STK, StakingPool, and RWD contracts.
+**Reads.** The dashboard gets the selected account from wagmi. viem asks Anvil for balances and other contract data by RPC. TanStack Query caches the results and refreshes them. [Pool reader](frontend/src/pool.ts)
 
-TanStack Query coordinates cached reads. Solidity, Foundry, and OpenZeppelin support contract development and testing. Anvil provides the local chain; Sepolia deployment requires separate approval. No backend server or database is needed. Use plain CSS with 60% black, 30% light/deep purple, and 10% white.
+**Stake.** Approval gives the pool permission to spend your STK. The dashboard simulates your stake, your wallet signs it, and the pool calls STK's `transferFrom`. The pool records your deposit. The dashboard checks the receipt and reads the updated values. [Dashboard](frontend/src/PoolDashboard.tsx) · [Pool contract](contracts/src/StakingPool.sol)
+
+**Claim.** The pool calculates your earned RWD, clears what it owes you, and transfers RWD to your wallet. The dashboard waits for the receipt and then reads both reward values again.
+
+**Take into your next project.** Verify chain and deployment before writing, use integer base units for token amounts, keep receipt status separate from data refresh, and test the rules that should hold across many transactions.
 
 ## Development versions
 
@@ -310,6 +349,72 @@ cast call $d.address 'totalDeposits()(uint256)' --rpc-url $d.rpcUrl
 ```
 
 The two deposit reads were both `3000000000000000000` base units, or 3 STK. A fresh in-memory node needs a fresh deployment and receipt verification.
+
+## Phase 13 learning exercise
+
+Start the frontend with `npm.cmd run dev` from `frontend/`. Set your local test wallet to chain ID 31337 and the RPC URL in [the pool record](deployments/31337-pool.json). The dashboard uses the token and pool receipts from that same node. A fresh Anvil instance needs new deployments and an updated record with both receipt block hashes, even if it produces the same addresses.
+
+With an unused local test account funded with 10 STK, enter 5, approve the pool, and wait for confirmation. Watch the allowance rise to 5 while the wallet still holds 10. Stake 5 and watch the wallet and allowance fall to 5 and 0. Withdraw 2 and check that the wallet holds 7 and your deposit is 3. For an account with an existing deposit or allowance, compare changes against its starting values.
+
+Read [PoolDashboard.tsx](frontend/src/PoolDashboard.tsx) in this order. Start with the button conditions, follow `submit()` through simulation and wallet submission, then follow `confirm()` through the receipt and refreshed query. In [pool.ts](frontend/src/pool.ts), find the four reads that supply the dashboard. Check the latest values independently using the Phase 12 Cast exercise with your connected account.
+
+## Phase 14 learning exercise
+
+Run the staggered deposit test from the repository root.
+
+```powershell
+forge test --root contracts --match-test test_StaggeredDepositsAndPartialWithdrawal -vvv
+```
+
+Alice stakes 5 STK at the start. Bob stakes 5 STK 100 seconds later. At 200 seconds, Alice has earned 150 RWD and Bob has earned 50 RWD. Trace `vm.warp` in the test to see which interval each assertion checks. Then follow `rewardPerToken()`, `earned()`, and `_checkpoint()` in [StakingPool.sol](contracts/src/StakingPool.sol).
+
+The reward-enabled pool uses separate STK and RWD balances. Fund the contract with RWD before calling `activate(budget, duration)` as the owner. The contract divides the budget in base units by the duration in seconds. New stakes stop at expiration. Withdrawals and claims remain available.
+
+## Phase 15 learning exercise
+
+Connect a disposable test wallet to the Anvil RPC in [the dashboard deployment record](deployments/31337-rewards-active.json), chain ID 31337. Start the frontend as described above. The Phase 14 record refers to a separate, expired schedule.
+
+Approve and stake STK while the schedule is active. Compare **Earned rewards** with `cast call` using `earned(address)(uint256)` and your public address. Let another block be mined and compare again. Anvil's block timestamp drives accrual, so waiting without a new block may leave the display unchanged. Claim and compare **Earned rewards** and **RWD wallet balance** after confirmation. A later block can accrue new rewards if your stake and the schedule are still active.
+
+In [pool.ts](frontend/src/pool.ts), find the earned and wallet balance reads. In [PoolDashboard.tsx](frontend/src/PoolDashboard.tsx), follow the Claim branch, then the receipt and query refresh.
+
+## Phase 16 learning exercise
+
+Use the local reward dashboard with a disposable wallet. Enter a stake amount before approval and read the reason next to **Stake**. Try approving and decline the wallet prompt. Then approve the same amount and wait for the receipt. Compare the action name and transaction status between the two attempts.
+
+In [PoolDashboard.tsx](frontend/src/PoolDashboard.tsx), follow `blocked()` for action validation and `confirm()` for receipts and replacements. If a confirmed transaction is followed by a refresh error, **Refresh pool data** retries the read. **Check receipt** is available when a submitted transaction's outcome is still unknown.
+
+## Phase 17 learning exercise
+
+Open [StakingPoolInvariant.t.sol](contracts/test/StakingPoolInvariant.t.sol). Start with the four assertions in `invariant_PrincipalAndRewardsStayCovered()`, then read the actions that change balances or advance time.
+
+```powershell
+$env:FOUNDRY_INVARIANT_RUNS = '128'
+$env:FOUNDRY_INVARIANT_DEPTH = '64'
+$env:FOUNDRY_INVARIANT_FAIL_ON_REVERT = 'true'
+forge test --root contracts --match-contract StakingPoolInvariantTest --fuzz-seed 0x17
+```
+
+Compare these generated sequences with the fixed Phase 12 test. A direct transfer increases pool holdings without creating a deposit, so the coverage assertion uses greater than or equal.
+
+## Phase 18 Sepolia preview
+
+Use a dedicated wallet funded with Sepolia test ETH. The preview needs only its **public address** and an approved Sepolia RPC endpoint. Keep the endpoint in your local terminal environment if it contains a provider credential. Keep any wallet key or recovery phrase in your wallet.
+
+Run the preview from the repository root after approving access to the selected RPC. Set `SEPOLIA_RPC_URL` in the local terminal first.
+
+```powershell
+$deployer = Read-Host 'Dedicated Sepolia public address'
+& .\contracts\script\PreviewSepolia.ps1 -Deployer $deployer
+```
+
+The proposed exercise uses 604,800 RWD over 604,800 seconds, or 1 RWD per second for seven days. The helper checks chain ID 11155111, reads the deployer balance, and simulates STK creation, RWD creation, pool creation, RWD funding and schedule activation. Compare the estimated fee with the deployer balance. Treat the preview's addresses as tentative until the receipts verify them. The helper never broadcasts.
+
+Before a later broadcast, record the exact source and artifact inputs, public deployer address, estimated fee, budget, duration and target chain for separate approval. Use a dedicated test wallet for signing. If a broadcast stops partway, inspect receipts and the sender's nonce before deciding what to do next.
+
+After a separately approved deployment, record chain ID, deployer, source commit, budget, duration, and a receipt entry for each contract with its address, transaction hash and block hash. Record the funding and activation transactions too. Verify successful receipts, runtime code, pool ownership and both token bindings before adding the record to the dashboard. Use a browser-safe RPC endpoint when configuring the frontend. Keep the Anvil record separate.
+
+**Start learning here.** Compare the preview's sender, estimated gas and tentative addresses with the confirmed fields in the Phase 14 Anvil record. A preview shows what would happen. A receipt shows what was included and whether it succeeded.
 
 ## Read the current documents
 

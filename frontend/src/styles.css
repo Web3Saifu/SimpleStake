@@ -27,3 +27,5 @@ header { flex-wrap: wrap; }
 .wallet [role="status"] { flex-basis: 100%; color: #e5d2ff; }
 @media (max-width: 650px) { .workspace { grid-template-columns: 1fr; } }
 .allowance { overflow-wrap: anywhere; margin-bottom: 1rem; }
+.pool-actions { display: flex; flex-wrap: wrap; gap: .85rem; }
+.pool-actions small { display: block; max-width: 15rem; margin-top: .3rem; font-size: .8rem; }

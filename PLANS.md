@@ -15,7 +15,13 @@
 - Phase 10: implemented after owner approval to proceed with Phase 09 browser checks open. Local balance verification passed. Accepted by the owner on 2026-11-26. Learning review pending.
 - Phase 11 implementation restored at the owner's request. The frontend build passed. Learning review remains open.
 - Phase 12 implemented and verified on disposable Anvil. Accepted on 2026-11-27. Learning review pending.
-- Phases 13-19: not started.
+- Phase 13 implemented and verified on Anvil with a simulated wallet. Accepted on 2026-11-28. Learning review pending.
+- Phase 14 implemented and verified on disposable Anvil. Accepted on 2026-11-28. Learning review pending.
+- Phase 15 implemented and verified on Anvil with a simulated wallet. Accepted by the owner. Learning review pending.
+- Phase 16 implemented and verified on local Anvil with a simulated wallet. Accepted by the owner. Learning review pending.
+- Phase 17 defensive verification completed. Accepted on 2026-11-30. Learning review pending.
+- Phase 18 preparation and loopback rehearsal completed. Public Sepolia preview and separate broadcast approval are pending.
+- Phase 19 local handoff documented and rehearsed. Accepted on 2026-11-30. Learning responses pending.
 - Learning understanding: not yet verified through the owner's answers.
 
 The owner explicitly requested Phase 01 planning and approved its implementation. This authorizes the present document work; it does not retroactively establish Phase 00 acceptance or authorize future phases.
@@ -45,6 +51,68 @@ Add Foundry tests for partial and full withdrawals, separate user balances, insu
 
 Start learning with the Cast exercise. Follow 5 STK from the test wallet into the pool, withdraw 2 STK, and compare the wallet balance, user deposit, and total deposits. Then trace the same flow through the two Solidity functions and their Foundry tests. Dashboard integration belongs to Phase 13 and reward accounting belongs to Phase 14.
 
+## Phase 13 implementation plan
+
+Connect the dashboard to the principal-only pool. Record the STK and pool deployments from one local Anvil instance and point the frontend and wallet at that same RPC. Verify both receipts and deployed code, chain ID and the pool's staking token before enabling writes. The Phase 12 rehearsal used port 8553 and the current frontend uses 8545.
+
+Replace Bob's demo with approval to the verified pool address. Display wallet STK, pool allowance, personal deposit and total deposits. Read exact base units with bigint. Validate amounts, balances and allowance, simulate each write, and keep approval, stake and withdrawal as separate wallet actions. Check receipts before refreshing affected reads. Preserve confirmed results if refresh fails and let the user retry the read.
+
+Verify the full lifecycle on disposable Anvil against Cast, including wallet rejection, insufficient allowance, invalid withdrawal, wrong network and refresh failure. Run the frontend build and Foundry regression tests. Start learning by approving 5 STK to the pool, staking 5, then withdrawing 2. Compare all four displayed values after each receipt.
+
+## Phase 14 implementation plan
+
+Extend StakingPool.sol with separate immutable STK and RWD addresses, an explicit owner, and a single pre-funded schedule. The owner activates it with a budget in RWD base units and a duration in seconds. Require sufficient RWD holdings, a positive duration that fits the timestamp range, and a nonzero integer reward rate. Bound the budget to uint128 so the full schedule emission multiplied by 1e18 fits uint256. Use 1,000 RWD over 1,000 seconds for the local exercise.
+
+Use a global reward-per-token accumulator scaled by 1e18. For elapsed time through the earlier of now or expiration, add floor(elapsed seconds × reward rate × 1e18 / total deposits) when deposits are nonzero. Advance the checkpoint during empty intervals too. Each user's earned amount increases by floor(user deposit × accumulator change / 1e18), using Math.mulDiv. Checkpoint before stake, withdrawal and claim. Stakes require an active schedule. Withdrawals and claims remain available after expiration. Clear claimable rewards before transferring RWD. Leave unused emissions and rounding leftovers in the pool.
+
+Update the pool deployment script and Foundry fixtures. Test funding and owner checks, repeated activation, invalid duration and rate, empty intervals, staggered deposits, partial withdrawals, rounding, repeated claims, expiration boundaries, and principal and reward coverage. Deploy and exercise both tokens and the reward pool on a fresh disposable Anvil instance. Record public deployment evidence separately from the Phase 13 dashboard configuration for Phase 15 integration.
+
+Start learning with two equal stakes. Alice stakes at activation. Bob joins 100 seconds later. At 1 RWD per second, after another 100 seconds Alice has earned 150 RWD and Bob has earned 50 RWD. Follow that example in a Foundry test before reading the accumulator implementation.
+
+## Phase 15 implementation plan
+
+Point the dashboard and wallet at one fresh local deployment with an active pre-funded schedule. Update wallet.ts, pool.ts and PoolDashboard.tsx. Verify the STK, RWD and pool receipts and deployed code, both pool token bindings and the read/write ABI against compiled artifacts. Keep the expired Phase 14 deployment as verification evidence.
+
+Read earned RWD, reward rate and expiration alongside the Phase 13 values. Use the latest chain block timestamp to determine whether staking is open. Support periodic reads and manual refresh. Show Claim RWD when the connected account has a positive earned amount. Simulate claim, request the wallet signature, check the receipt and refresh the pool and RWD wallet reads. Keep withdrawal and claim available after expiration where applicable.
+
+Verify locally with controlled Anvil time and Cast comparisons. Check earned growth, claim payout and refreshed reads, zero earned, rejected signatures, and withdrawal and claim after expiration. Run the frontend build and Foundry regression suite.
+
+Start learning by staking with one test wallet and comparing its earned RWD before and after an Anvil block is mined at a later timestamp. Claim, compare the earned amount and RWD wallet balance, then trace earned() and claim() from the UI to the contract.
+
+## Phase 16 implementation plan
+
+Improve dashboard feedback in PoolDashboard.tsx and related styles. Give each action its own validation for amount, balance, allowance, deposit, schedule and rewards. Explain wrong-network, unavailable deployment and read errors in plain language. Keep the existing contract and local deployment.
+
+Represent wallet request, declined signature, submitted hash, pending or unavailable receipt, confirmed success and on-chain revert as distinct states. Keep the submitted hash associated with its original account and action. Prevent duplicate submissions while an outcome is unknown and offer a receipt check. Handle replaced or cancelled transactions without attributing unrelated successful receipts to the original action.
+
+Keep confirmed transaction status visible if data refresh fails. Label stale values, disable actions that need fresh data, and offer a read-only retry. Verify the flow with Foundry regressions, the frontend build and a disposable Anvil browser run covering validation, rejection, pending receipts, reverts, successful writes and refresh recovery.
+
+Start learning by following one stake from wallet prompt to receipt to refreshed balance. Then compare what the dashboard shows when the signature is declined, the transaction reverts, or only the refreshed read fails.
+
+## Phase 17 verification plan
+
+Add bounded Foundry fuzz tests and a stateful invariant suite for the supported STK and RWD tokens. Vary deposit amounts, account order and time, including schedule expiration. Across sequences of approvals, stakes, withdrawals, claims and time advances, check that the sum of tracked user deposits equals totalDeposits, pool STK covers totalDeposits, and RWD paid plus aggregate earned rewards stays within the scheduled emission. Check that the current RWD balance covers aggregate earned rewards. Record seeds, run counts and evidence of successful calls.
+
+Review the contract trust assumptions, pinned dependencies and frontend wallet checks. Verify chain and deployment matching, stale-read handling and account-specific receipt state with defensive tests. Record findings and verification limits, including the remaining real MetaMask checks. Keep fixes scoped to confirmed issues and rerun the full Foundry suite and frontend build.
+
+Start learning with the invariant that pool STK must always cover total deposits. Trace it through a stake, a partial withdrawal and a direct token transfer. Then compare the fixed unit test with the invariant suite, which checks the same rule after many generated action sequences.
+
+## Phase 18 deployment plan
+
+Prepare a Sepolia-specific runbook and dry-run tooling. Inspect the checked-out commit and remote divergence without changing the branch. Record the exact source and compiler inputs, review outstanding verification limits, and rerun contract and frontend checks. Keep existing Anvil support. Prepare allowlisted Sepolia configuration and a separate public deployment record format. Use a dedicated test wallet with test ETH and keep signing credentials out of frontend variables, Git and chat.
+
+Before any broadcast, verify the target chain, deployer, estimated cost, token names, reward budget and schedule duration. Simulate deployment and funding without broadcasting. Present the parameters and results for separate authorization. After authorization, deploy STK, RWD and the pool, verify all receipts, bytecode, token bindings and ownership, then fund and activate the schedule as approved. Check source verification where practical and test the dashboard against the verified record. Public hosting is a separate action if needed.
+
+Start learning by comparing a dry-run result with an Anvil deployment receipt. Locate the chain ID, sender, contract address and gas estimate. Then trace how a verified deployment record determines the contracts the dashboard reads and writes.
+
+## Phase 19 handoff plan
+
+Document the verified local application. Consolidate the README setup steps for pinned dependencies, fresh Anvil deployment, test token funding, schedule activation and frontend startup. Rehearse the instructions on a disposable node and record the contract and frontend checks. Include troubleshooting for wrong RPC, stale deployment receipts and failed balance refreshes.
+
+Add an architecture walkthrough from the dashboard through wagmi, viem and RPC to the pool and tokens. Trace one stake and one reward claim from user action to receipt and refreshed data. Summarize reusable patterns for the next project. Record remaining verification gaps, including real MetaMask, independent review and public Sepolia. Phase 18 remains open with its own broadcast approval.
+
+Start learning by running the local workflow once, then explain where balances live, who signs writes, and what the receipt proves. Record learning responses only after the owner provides them.
+
 ## Workflow
 
 For each phase: inspect context -> plan -> explicit plan approval -> implement only that phase -> verify -> hands-on learning -> completion report -> explicit acceptance -> separate instruction to plan the next phase. Follow [AGENTS.md](AGENTS.md).
@@ -68,13 +136,13 @@ Each phase depends on the preceding milestone. Do not silently skip or combine p
 | 10 | Import public deployment addresses and ABIs; display balances. | Wallet integration and deployment artifacts | Correct chain/address/ABI and bigint formatting verified against contract reads. | Accepted. Verified on Anvil with a simulated wallet in Edge. |
 | 11 | Demonstrate approval to an explicitly identified local test spender. | Token reads and wallet integration | Confirm allowance changes and signing/confirmation states; clearly distinguish approval from staking. | Restored. Frontend build passed. |
 | 12 | Implement principal-only StakingPool, tests, and local deployment. | Token/allowance fundamentals | Deposit/withdraw accounting, zero amounts, insufficient allowance, invalid withdrawals, and authorization cases tested. | Verified and accepted. |
-| 13 | Integrate approval to the actual pool, stake, and withdrawal. | Principal-only pool and frontend | Complete local transaction lifecycle verified; displays refresh after successful receipts. | Not started |
-| 14 | Explain reward mathematics; implement pre-funded, one-time schedule and reward accounting; redeploy with fresh local state. | Verified principal-only flow | Time-based, multi-user, funding, zero-stake, rounding, repeated-claim, and schedule-boundary tests pass. | Not started |
-| 15 | Integrate earned rewards and claims. | Updated deployment and reward contract | Updated ABIs/addresses verified; earned display and claim behavior checked end to end. | Not started |
-| 16 | Improve validation, errors, and transaction/refresh states. | Complete staking/reward UI | Reject/revert/pending/success/refresh-failure cases checked without misreporting confirmed transactions. | Not started |
-| 17 | Review contracts, dependencies, and frontend security; add fuzz and invariant tests. | Integrated application | Principal coverage, reward funding/accounting, authorization, and adversarial behaviors investigated with recorded evidence and limits. | Not started |
-| 18 | Prepare Sepolia deployment, then deploy only after separate explicit approval. | Security review and deployment approval | Test funds only; verify chain IDs, bytecode, addresses, frontend configuration, and source verification where practical. | Not started |
-| 19 | Complete documentation, architectural review, and knowledge assessment. | Previous milestones and deployment evidence | Reproducible instructions, known limitations, reusable patterns, and honest learning assessment recorded. | Not started |
+| 13 | Integrate approval to the actual pool, stake, and withdrawal. | Principal-only pool and frontend | Complete local transaction lifecycle verified; displays refresh after successful receipts. | Verified locally and accepted. |
+| 14 | Explain reward mathematics; implement pre-funded, one-time schedule and reward accounting; redeploy with fresh local state. | Verified principal-only flow | Time-based, multi-user, funding, zero-stake, rounding, repeated-claim, and schedule-boundary tests pass. | Verified and accepted. |
+| 15 | Integrate earned rewards and claims. | Updated deployment and reward contract | Updated ABIs/addresses verified; earned display and claim behavior checked end to end. | Verified locally and accepted. |
+| 16 | Improve validation, errors, and transaction/refresh states. | Complete staking/reward UI | Reject/revert/pending/success/refresh-failure cases checked without misreporting confirmed transactions. | Verified locally and accepted. |
+| 17 | Review contracts, dependencies, and frontend security; add fuzz and invariant tests. | Integrated application | Principal coverage, reward funding/accounting, authorization, and adversarial behaviors investigated with recorded evidence and limits. | Verified within documented scope and accepted. |
+| 18 | Prepare Sepolia deployment, then deploy only after separate explicit approval. | Security review and deployment approval | Test funds only; verify chain IDs, bytecode, addresses, frontend configuration, and source verification where practical. | Loopback preview verified. Public preview and broadcast approval pending. |
+| 19 | Complete documentation, architectural review, and knowledge assessment. | Previous milestones and deployment evidence | Reproducible instructions, known limitations, reusable patterns, and honest learning assessment recorded. | Local handoff verified and accepted. |
 
 ## Phase 01 approved scope
 

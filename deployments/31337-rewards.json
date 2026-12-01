@@ -1,0 +1,21 @@
+{
+  "chainId": 31337,
+  "rpcUrl": "http://127.0.0.1:8554",
+  "pool": {
+    "address": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+    "transactionHash": "0xf21aa94b45970ce1803b4219bfc008ccc6c95540d7035c66eb6da0349468ae32",
+    "blockHash": "0x2491e34ca4b29765ff612347a7528b6cf6f9eb35df840ec18f4aa7c3764846a3"
+  },
+  "token": {
+    "address": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "transactionHash": "0x769601225f6388fce2a16d4185cc612486d416c29cb166eba4c697bfd251b160",
+    "blockHash": "0x69e29d7362c324f85739d6f9bbb958f43946fb914002bde6ad9c910c1a25da58"
+  },
+  "rewardToken": {
+    "address": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
+    "transactionHash": "0xec48722ff05f0c0d968df691ad2325ee7db92d89c695c5535e25f12e9ae3977b",
+    "blockHash": "0x641eaffaa688859dcd1812b48f436cd4cf96b89eb8f09a9554d75d0ba3be9d87"
+  },
+  "rewardRate": "1000000000000000000",
+  "endsAt": "1795883415"
+}

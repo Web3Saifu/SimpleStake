@@ -162,6 +162,76 @@ Deployed STK and the pool on disposable Anvil on port 8553. Verified the deploym
 
 Suggested commit `feat: add and verify principal-only local staking pool`.
 
+## Phase 13 pool dashboard
+
+The owner approved Phase 13. The dashboard now uses the verified STK and pool deployment on the same local RPC. It reads wallet balance, pool allowance, user deposits and total deposits, then simulates each write before requesting a wallet submission. The wallet RPC must return the same pool deployment receipt before the app sends a transaction.
+
+The frontend build and type check passed with the existing Vite warnings. The 18-test Foundry regression suite passed. Headless Edge used a simulated wallet on disposable Anvil on port 8553. Cast matched the dashboard after approval, stake and withdrawal. In wallet, allowance, user deposit and total order the values were (10, 0, 0, 0), (10, 5, 0, 0), (5, 0, 5, 5) and (7, 0, 3, 3) STK. The browser also verified insufficient allowance and over-withdrawal disabled the relevant buttons, wallet rejection showed a decline, wrong network hid the actions, and a failed read preserved confirmation and recovered on retry. The owner accepted Phase 13 on 2026-11-28. Real MetaMask testing and learning responses remain pending.
+
+Suggested commit `feat: wire the dashboard to the local staking pool`.
+
+## Phase 14 reward schedule
+
+The owner approved the plan. The pool now uses one pre-funded RWD schedule and checkpoints reward-per-token before modifying STK deposits. Foundry passed 23 tests, including 12 pool tests. Formatting passed. Tests covered the 150/50 RWD staggered example, partial withdrawal, authorization, funding, timestamp and rate validation, empty intervals, rounding, expiration, and repeat claims.
+
+Deployed STK, RWD and the reward pool to disposable Anvil on port 8554. Verified all three receipts and bytecode, pool ownership and token bindings. Funded 1,000 RWD for 1,000 seconds and exercised a 5 STK deposit. Mined to expiration and verified withdrawal returned 5 STK. The first claim paid the 1,000 RWD read by Cast, and a repeat claim left the balance unchanged. The deployment record describes this expired verification instance. Phase 15 will need a live schedule for interactive staking and claim verification. Forge emitted nonfatal trace and signature-cache warnings.
+
+Suggested commit `feat: add a pre-funded one-time staking reward schedule`.
+
+The owner accepted Phase 14 on 2026-11-28. Learning responses are pending.
+
+## Phase 15 reward dashboard
+
+The owner approved the plan. Deployed and verified STK, RWD and the reward pool on loopback Anvil port 8555. Funded 86,400 RWD for 86,400 seconds at 1 RWD per second. The dashboard reads earned RWD, RWD wallet balance and schedule state on the same chain as STK. Ten frontend pool ABI entries matched the compiled contract.
+
+The frontend production build and 23 Foundry tests passed. A headless Edge wallet fixture initially saw a reverted stake when forwarding the send directly to Anvil. The browser run passed after the fixture estimated gas and provided a margin. Cast agreed with the dashboard as 100 RWD accrued. Checks covered zero-earned disabling, claim rejection, successful payout and refreshed reads, staking disabled at expiration, and successful withdrawal and claim after expiration. Restored the disposable snapshot for the active dashboard exercise. Real MetaMask checks, learning review and acceptance remain open.
+
+Suggested commit `feat: show and claim staking rewards in the dashboard`.
+
+The owner accepted Phase 15. Real MetaMask testing and learning review remain open.
+
+## Phase 16 transaction feedback
+
+The owner approved the plan. The dashboard now explains action-specific blockers and identifies each transaction by action, account and submitted hash. Receipt checks distinguish reverts, cancellations and changed replacement calls from successful completion. A failed data refresh leaves the last values visible with a stale warning and disables writes until fresh data is available.
+
+Frontend type checking and the production build passed with existing Vite warnings. The 23-test Foundry regression suite passed. In Edge with a simulated wallet on Anvil, verified action validation, rejected signatures, pending hashes, duplicate submission blocking, confirmation, and stale data recovery without losing transaction status. An injected reverted receipt exercised the browser revert branch. Real MetaMask verification remains open.
+
+A real same-nonce cancellation on disposable Anvil displayed as cancelled and left the user's deposit at zero.
+
+Suggested commit `feat: distinguish transaction outcomes from refresh failures`.
+
+The owner accepted Phase 16. Real MetaMask testing and learning review remain open.
+
+## Phase 17 defensive verification
+
+Added a bounded sole-staker fuzz test and a three-account invariant suite. With seed `0x17`, Foundry passed 25 tests, including 256 fuzz cases and 128 invariant sequences of depth 64. The handler received 8,192 calls with zero reverts. Handler calls include skips when actions are inapplicable. The tests check principal round trips, total deposit reconciliation, STK coverage, RWD coverage and the combined paid-and-earned cap. Formatting and the frontend production build passed with existing build warnings.
+
+Reviewed the supported ERC-20 assumptions, one-time owner activation, reward rounding and separate STK/RWD accounting in source. Checked direct npm package resolution and the Foundry dependency pins recorded in Git. Browser checks with a simulated wallet confirmed that a missing wallet-side deployment receipt on chain 31337 blocked writes, the prior action retained its original account attribution after switching accounts, and a failed read paused writes until refresh. The ten frontend pool ABI entries matched the compiled interface.
+
+This verification uses standard project tokens and bounded generated inputs. An independent audit, external dependency advisory checks and real MetaMask verification remain open.
+
+Suggested commit `test: verify staking principal and reward coverage`.
+
+The owner accepted Phase 17 on 2026-11-30. Learning responses are pending.
+
+## Phase 18 Sepolia preparation
+
+The owner approved preparation. Added a Sepolia-only Solidity script and a PowerShell preview that omits broadcasting. A loopback Anvil with chain ID 11155111 rehearsed five actions for 604,800 RWD over seven days. Forge estimated 4,981,323 gas and 0.009962646004981323 simulated ETH. The sender nonce stayed zero and the run recorded zero receipts. The wrapper rejected a zero duration. Foundry tested rejection of chain IDs 1 and 31337 in the Solidity script. All 26 Foundry tests, formatting and the frontend build passed with existing warnings.
+
+The rehearsal used working-tree source on base commit `0bc6fd7a23e8c60ccd883e0a3f4d5a057109c575`. The local tracking ref `origin/main` was one commit ahead at `9d16a61`. Compiler settings were Solc 0.8.39, EVM Osaka, optimizer disabled, IR disabled. Git blob IDs for the rehearsed StakingPool.sol, MockERC20.sol, DeploySepolia.s.sol and foundry.toml in that order were `6b6af90eaa593b63a6f0cc0e28fb1df90e25aca8`, `8bb78136a3df9d9813eb4fb9008972b2ace94419`, `9066e52c72db3f1a7314c4caaca35bcdb5fa011f` and `d5d359ab5ad18b6db01782a0f6d97b4727d60ca8`. Recheck these inputs before a public deployment.
+
+Public Sepolia RPC access, a funded test deployer, a public-network fee estimate and separate broadcast approval remain pending. Real MetaMask verification and external dependency advisory checks remain open.
+
+## Phase 19 local handoff
+
+The owner approved the plan and asked for simple English and a clear starting point. Added StartLocalDemo.ps1 and put the current local setup, troubleshooting and action walkthroughs at the top of the README. The helper only targets a fresh loopback Anvil on chain 31337. It verifies the receipts and code before writing the active frontend record.
+
+Rehearsed with the default learner on a fresh Anvil at port 8558. Vite started on port 5173. Cast submitted approve, stake, withdraw and claim, and the frontend pool reader verified the resulting values. After approving 5, staking 5 and withdrawing 2, the reader showed 7 STK in the wallet, zero allowance and 3 STK deposited. The claim increased wallet RWD and cleared earned RWD at confirmation. Restored the fresh demo snapshot for the owner. All 26 Foundry tests, formatting and the frontend build passed. The rehearsal used installed pinned dependencies and did not exercise the optional custom wallet funding branch or a real MetaMask extension.
+
+The owner accepted Phase 19 on 2026-11-30. Learning responses are pending. Sepolia remains open under Phase 18. External dependency advisory checks and an independent audit remain open.
+
+Suggested commit `docs: make the SimpleStake local demo reproducible`.
+
 ## Future entry format
 
 

@@ -3,9 +3,10 @@ import { http } from 'viem'
 import { foundry } from 'viem/chains'
 import { createConfig } from 'wagmi'
 import { injected } from 'wagmi/connectors'
+import deployment from '../../deployments/31337-rewards-active.json'
 
 export const anvil = { ...foundry, name: 'Local Anvil', rpcUrls: {
-  default: { http: ['http://127.0.0.1:8545'] },
+  default: { http: [deployment.rpcUrl] },
 } } as const
 
 export const walletConfig = createConfig({
