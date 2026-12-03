@@ -1,0 +1,19 @@
+{
+  "chainId": 11155111,
+  "rpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
+  "token": {
+    "address": "0x28f56a3e7f79dc682d9d2200c78600d62120e04d",
+    "transactionHash": "0xe8d6571ea558ee4346b40c187a72c5a19d353879bd80a358f68c6529aa5983c0",
+    "blockHash": "0x7f44d0e4fae7274d283d9c9df5fe7e000ac215a357cb73c7e0c5b7bb7c3659af"
+  },
+  "rewardToken": {
+    "address": "0xebc9842c90808890cf6d71d271bd492c0c9308ef",
+    "transactionHash": "0x4ad9d4da256e35199ac8d43e9f6999a2de86b6f3e06a5dffec74126b268ebcc6",
+    "blockHash": "0x08b21c0e1be422727ca003010dac88d87635a9daa54db6129115d058054369e9"
+  },
+  "pool": {
+    "address": "0xf38183d309704d679431ff2c1ef746964e952a76",
+    "transactionHash": "0xbf59c21f5ec169411f49225a36b91d126aef1c10fc83d9d3441f04b3843cec7c",
+    "blockHash": "0xc2a20681f95e0a5b9fb42804a1599be549a4d4a103c26e18ac3ae5aaac80edba"
+  }
+}

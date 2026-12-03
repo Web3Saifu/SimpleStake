@@ -3,8 +3,8 @@ import { erc20Abi, formatUnits, isAddress, isAddressEqual, isHash, type Address,
 type TokenRecord = { address: string; transactionHash: string; blockHash: string }
 
 export async function verifiedStk(client: PublicClient, chainId: number, token: TokenRecord, expectedSymbol = 'STK') {
-  if (chainId !== 31337 || await client.getChainId() !== chainId) {
-    throw new Error('Check the local Anvil RPC network.')
+  if (await client.getChainId() !== chainId) {
+    throw new Error('Check the configured RPC network.')
   }
   const { address, transactionHash, blockHash } = token
   if (!isAddress(address) || !isHash(transactionHash) || !isHash(blockHash)) {
@@ -16,7 +16,7 @@ export async function verifiedStk(client: PublicClient, chainId: number, token: 
   ])
   if (receipt.status !== 'success' || !receipt.contractAddress || !isAddressEqual(receipt.contractAddress, address)
     || receipt.blockHash !== blockHash || !code || code === '0x') {
-    throw new Error(`${expectedSymbol} deployment differs from the local record.`)
+    throw new Error(`${expectedSymbol} deployment differs from the deployment record.`)
   }
   const contract = { address, abi: erc20Abi } as const
   const [symbol, decimals] = await Promise.all([

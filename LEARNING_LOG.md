@@ -236,3 +236,7 @@ Suggested commit `docs: make the SimpleStake local demo reproducible`.
 
 
 For each milestone record date, authorization, files/behavior changed, concepts introduced, decisions, actual commands/results/test counts, errors and solutions, remaining concerns, owner's own reflections, learning verification, and phase acceptance. Never fill unknown results with assumed success.
+
+## Sepolia deployment and dashboard connection
+
+The deployer confirmed the deployment through MetaMask. Read back the successful contract creation receipts, the pool token bindings, the full RWD budget and active reward schedule on Sepolia. The Vite build and TypeScript check passed after switching the default dashboard network to Sepolia. Live MetaMask staking, STK onboarding and public website hosting remain open.

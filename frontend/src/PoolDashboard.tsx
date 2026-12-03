@@ -2,9 +2,9 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BaseError, UserRejectedRequestError, createPublicClient, custom, formatUnits, isAddressEqual, maxUint256, parseUnits, type Address, type EIP1193Provider, type Hash } from 'viem'
 import { useConnection, usePublicClient, useWriteContract } from 'wagmi'
-import deployment from '../../deployments/31337-rewards-active.json'
+import { deployment, stakingChain } from './wallet'
 import { readPool } from './pool'
-import { anvil } from './wallet'
+
 
 type Action = 'Approve' | 'Revoke' | 'Stake' | 'Withdraw' | 'Claim'
 type Transaction = { owner: Address; action: Action; message: string; hash?: Hash; uncertain?: boolean }
@@ -23,14 +23,15 @@ function blocked(action: Action, current: PoolData, amount?: bigint) {
 
 export default function PoolDashboard() {
   const { address, chainId, connector, isConnected } = useConnection()
-  const client = usePublicClient({ chainId: anvil.id })
+  const client = usePublicClient({ chainId: stakingChain.id })
   const writer = useWriteContract()
   const cache = useQueryClient()
   const [input, setInput] = useState('')
+  const [mode, setMode] = useState<'Stake' | 'Withdraw'>('Stake')
   const [busy, setBusy] = useState(false)
   const [transaction, setTransaction] = useState<Transaction>()
   const lock = useRef(false)
-  const ready = isConnected && chainId === anvil.id && !!address && !!client
+  const ready = isConnected && chainId === stakingChain.id && !!address && !!client
   const state = useQuery({
     queryKey: ['pool', deployment.pool.blockHash, chainId, address],
     enabled: ready,
@@ -84,10 +85,10 @@ export default function PoolDashboard() {
       const provider = await connector.getProvider() as EIP1193Provider
       const walletRpc = createPublicClient({ transport: custom(provider, { retryCount: 0 }) })
       const walletReceipt = await walletRpc.getTransactionReceipt({ hash: deployment.pool.transactionHash as Hash }).catch(() => undefined)
-      if (walletReceipt?.blockHash !== deployment.pool.blockHash || await walletRpc.getChainId() !== anvil.id) {
+      if (walletReceipt?.blockHash !== deployment.pool.blockHash || await walletRpc.getChainId() !== stakingChain.id) {
         throw new Error('Set your wallet RPC to ' + deployment.rpcUrl)
       }
-      const walletOptions = { chainId: anvil.id, connector }
+      const walletOptions = { chainId: stakingChain.id, connector }
       let hash: Hash
       if (action === 'Approve' || action === 'Revoke') {
         const call = { ...latest.token, account: owner, functionName: 'approve', args: [latest.pool.address, action === 'Revoke' ? 0n : units] } as const
@@ -116,51 +117,79 @@ export default function PoolDashboard() {
     }
   }
 
-  const status = transaction && <p role="status">{transaction.action} ({transaction.owner.slice(0, 6)}…{transaction.owner.slice(-4)}). {transaction.message} {transaction.hash && <code>{transaction.hash}</code>}</p>
+  const action: Action = mode === 'Stake' && current?.schedule === 'Active' && amount && amount > current.allowance && current.allowance === 0n
+    ? 'Approve' : mode
+  const reason = current && blocked(action, current, amount)
+  const limit = displayed && (mode === 'Stake' ? displayed.balance : displayed.deposit)
+  const status = transaction && <div className="transaction" role="status">
+    <strong>{transaction.action}</strong> · {transaction.message}
+    {address && !isAddressEqual(address, transaction.owner) && <div>Wallet {transaction.owner.slice(0, 6)}…{transaction.owner.slice(-4)}</div>}
+    {transaction.hash && <details><summary>Transaction hash</summary><code>{transaction.hash}</code></details>}
+  </div>
+  const receiptButton = transaction?.uncertain && transaction.hash && <button disabled={busy} onClick={async () => {
+    if (lock.current || !transaction.hash) return
+    lock.current = true
+    setBusy(true)
+    setTransaction({ ...transaction, message: 'Submitted. Checking receipt…' })
+    try { await confirm(transaction.owner, transaction.action, transaction.hash) } finally { lock.current = false; setBusy(false) }
+  }}>Check receipt</button>
 
-  if (!ready) return <><p>{isConnected ? 'Switch to Local Anvil.' : 'Connect your wallet to stake STK.'}</p>{status}</>
-
-  const actions = [
-    ['Approve', 'Approve STK'], ['Revoke', 'Revoke allowance'], ['Stake', 'Stake'],
-    ['Withdraw', 'Withdraw'], ['Claim', 'Claim RWD'],
-  ] as const
-  return <section className="entry allowance">
-    <h2>Staking pool</h2>
-    <p>Pool <code>{deployment.pool.address}</code></p>
-    <p>Wallet RPC <code>{deployment.rpcUrl}</code></p>
-    {state.isError && <p role="status">{displayed ? 'Refresh failed. Values below are stale.' : 'Pool data unavailable. Check Anvil and the deployment record.'} Retry the pool data read.</p>}
-    {displayed ? <dl>
-      <dt>Wallet balance</dt><dd>{formatUnits(displayed.balance, 18)} STK</dd>
-      <dt>Pool allowance</dt><dd>{formatUnits(displayed.allowance, 18)} STK</dd>
-      <dt>Your deposit</dt><dd>{formatUnits(displayed.deposit, 18)} STK</dd>
-      <dt>Total deposits</dt><dd>{formatUnits(displayed.total, 18)} STK</dd>
-      <dt>Earned rewards</dt><dd>{formatUnits(displayed.earned, 18)} RWD</dd>
-      <dt>RWD wallet balance</dt><dd>{formatUnits(displayed.rewardBalance, 18)} RWD</dd>
-      <dt>Schedule</dt><dd>{displayed.schedule}</dd>
-      <dt>Reward rate</dt><dd>{formatUnits(displayed.rate, 18)} RWD/s</dd>
-      <dt>Ends at</dt><dd>{displayed.endsAt ? (displayed.endsAt <= 8_640_000_000_000n ? new Date(Number(displayed.endsAt) * 1000).toISOString() : 'Unix second ' + displayed.endsAt) : '—'}</dd>
-    </dl> : !state.isError && <p role="status">Reading pool data…</p>}
-    <button disabled={state.isFetching} onClick={() => void state.refetch()}>Refresh pool data</button>
-    <label htmlFor="pool-amount">Amount in STK</label>
-    <div className="field"><input id="pool-amount" inputMode="decimal" aria-invalid={!!input && !valid} value={input} onChange={event => setInput(event.target.value)} /></div>
-    {input && !valid && <p>Enter a positive finite amount with up to 18 decimal places.</p>}
-    <div className="pool-actions">
-      {actions.map(([action, label]) => {
-        const reason = current && blocked(action, current, amount)
-        const showReason = reason && (valid || action === 'Claim' || action === 'Revoke' || (action === 'Stake' && current?.schedule !== 'Active'))
-        return <div key={action}>
-          <button aria-describedby={showReason ? `reason-${action}` : undefined} disabled={!current || busy || transaction?.uncertain || !!reason} onClick={() => void submit(action)}>{label}</button>
-          {showReason && <small id={`reason-${action}`}>{reason}</small>}
-        </div>
-      })}
-    </div>
-    {status}
-    {transaction?.uncertain && transaction.hash && <button disabled={busy} onClick={async () => {
-      if (lock.current || !transaction.hash) return
-      lock.current = true
-      setBusy(true)
-      setTransaction({ ...transaction, message: 'Submitted. Checking receipt…' })
-      try { await confirm(transaction.owner, transaction.action, transaction.hash) } finally { lock.current = false; setBusy(false) }
-    }}>Check receipt</button>}
+  if (!ready) return <section className="entry disconnected">
+    <h2>{isConnected ? 'Switch to ' + stakingChain.name : 'Connect your wallet'}</h2>
+    <p>{isConnected ? 'Use the network switch at the top to open this staking pool.' : 'Connect MetaMask at the top to see your balance and start staking.'}</p>
+    {status}{receiptButton}
   </section>
+
+  return <>
+    {displayed && <div className="metrics" aria-label="Your staking overview">
+      <article><span>Wallet balance</span><strong>{formatUnits(displayed.balance, 18)} <small>STK</small></strong></article>
+      <article><span>Your stake</span><strong>{formatUnits(displayed.deposit, 18)} <small>STK</small></strong></article>
+      <article><span>Claimable rewards</span><strong>{formatUnits(displayed.earned, 18)} <small>RWD</small></strong></article>
+    </div>}
+    {state.isError && <p className="transaction" role="status">{displayed ? 'Refresh failed. Displayed values may be out of date.' : 'Pool data unavailable. Check the ' + stakingChain.name + ' connection.'}</p>}
+    <div className="workspace">
+      <section className="entry">
+        <div className="mode-switch" role="group" aria-label="Staking action">
+          {(['Stake', 'Withdraw'] as const).map(next => <button key={next} type="button" aria-pressed={mode === next}
+            onClick={() => { if (mode !== next) { setMode(next); setInput('') } }}>{next}</button>)}
+        </div>
+        <label htmlFor="pool-amount">Amount</label>
+        <div className="field">
+          <input id="pool-amount" inputMode="decimal" placeholder="0.0" aria-describedby="amount-help"
+            aria-invalid={!!input && !valid} value={input} onChange={event => setInput(event.target.value)} />
+          <span>STK</span>
+          <button type="button" disabled={!current || !limit} onClick={() => limit && setInput(formatUnits(limit, 18))}>Max</button>
+        </div>
+        <div className="available">{mode === 'Stake' ? 'Wallet balance' : 'Available to withdraw'}: {limit === undefined ? '—' : formatUnits(limit, 18) + ' STK'}</div>
+        <button className="primary" type="button" aria-describedby="amount-help"
+          disabled={!current || busy || transaction?.uncertain || !!reason} onClick={() => void submit(action)}>
+          {busy ? 'Transaction in progress…' : action === 'Approve' ? 'Approve STK' : action === 'Stake' ? 'Stake STK' : 'Withdraw STK'}
+        </button>
+        <p id="amount-help">{!current ? 'Waiting for current pool data.' : transaction?.uncertain ? 'Check the pending receipt before sending another transaction.' : busy ? 'Follow the transaction status below.' : !input ? 'Enter an amount to continue.'
+          : reason ?? (action === 'Approve' ? 'Approve this amount in MetaMask, then select Stake STK.' : 'Confirm the transaction in MetaMask.')}</p>
+        {mode === 'Stake' && displayed?.balance === 0n && <p className="available">You need test STK in this wallet before you can stake.</p>}
+        {status}{receiptButton}
+      </section>
+      <section className="entry pool-summary">
+        <h2>Rewards</h2>
+        <p>In your wallet <strong>{displayed ? formatUnits(displayed.rewardBalance, 18) + ' RWD' : '—'}</strong></p>
+        <button disabled={!current || busy || transaction?.uncertain || !!blocked('Claim', current)} onClick={() => void submit('Claim')}>Claim RWD</button>
+        {displayed?.earned === 0n && <p className="available">No rewards available to claim yet.</p>}
+        <details>
+          <summary>Pool details</summary>
+          {displayed && <dl>
+            <dt>Schedule</dt><dd>{displayed.schedule}</dd>
+            <dt>Total staked</dt><dd>{formatUnits(displayed.total, 18)} STK</dd>
+            <dt>Reward rate</dt><dd>{formatUnits(displayed.rate, 18)} RWD/s</dd>
+            <dt>Ends at</dt><dd>{displayed.endsAt ? (displayed.endsAt <= 8_640_000_000_000n ? new Date(Number(displayed.endsAt) * 1000).toLocaleString() : 'Unix second ' + displayed.endsAt) : '—'}</dd>
+            <dt>Allowance</dt><dd>{formatUnits(displayed.allowance, 18)} STK</dd>
+          </dl>}
+          <p>Pool <code>{deployment.pool.address}</code></p>
+          <p>RPC <code>{deployment.rpcUrl}</code></p>
+          <button disabled={!current || busy || transaction?.uncertain || !!blocked('Revoke', current)} onClick={() => void submit('Revoke')}>Revoke allowance</button>
+        </details>
+        <button className="refresh" disabled={state.isFetching} onClick={() => void state.refetch()}>{state.isFetching ? 'Refreshing…' : 'Refresh pool data'}</button>
+      </section>
+    </div>
+  </>
 }

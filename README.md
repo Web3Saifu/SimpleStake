@@ -441,3 +441,9 @@ Plan -> explicit phase approval -> implementation -> verification and learning -
 Never place private keys or seed phrases in project documents, frontend variables, or public artifacts. Keep wallet signing user-controlled and use only disposable local accounts or a separate testnet wallet.
 
 
+
+### Use the Sepolia dashboard
+
+The dashboard defaults to Ethereum Sepolia and reads the confirmed public deployment record in `deployments/11155111-rewards-active.json`. Run the Vite frontend and connect a dedicated test wallet on Sepolia. Transactions require Sepolia ETH for gas, and staking requires STK minted on Sepolia by the token owner. The deployment funded and activated a seven-day reward schedule. It did not distribute STK to visitors.
+
+For the local Anvil demo, set `$env:VITE_STAKING_NETWORK = 'anvil'` in the PowerShell session before starting Vite. Restart Vite after changing this setting. Keep the Anvil save file local.

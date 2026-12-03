@@ -1,5 +1,5 @@
 import { isAddress, isAddressEqual, isHash, parseAbi, type Address, type PublicClient } from 'viem'
-import deployment from '../../deployments/31337-rewards-active.json'
+import { deployment } from './wallet'
 import { verifiedStk } from './stk'
 
 export const poolAbi = parseAbi([

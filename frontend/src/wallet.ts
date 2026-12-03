@@ -1,18 +1,25 @@
 import { QueryClient } from '@tanstack/react-query'
 import { http } from 'viem'
-import { foundry } from 'viem/chains'
+import { foundry, sepolia } from 'viem/chains'
 import { createConfig } from 'wagmi'
 import { injected } from 'wagmi/connectors'
-import deployment from '../../deployments/31337-rewards-active.json'
+import localDeployment from '../../deployments/31337-rewards-active.json'
+import publicDeployment from '../../deployments/11155111-rewards-active.json'
 
 export const anvil = { ...foundry, name: 'Local Anvil', rpcUrls: {
-  default: { http: [deployment.rpcUrl] },
+  default: { http: [localDeployment.rpcUrl] },
 } } as const
 
+export const deployment = import.meta.env.VITE_STAKING_NETWORK === 'anvil' ? localDeployment : publicDeployment
+export const stakingChain = deployment.chainId === sepolia.id ? sepolia : anvil
+
 export const walletConfig = createConfig({
-  chains: [anvil],
+  chains: [stakingChain],
   connectors: [injected({ target: 'metaMask' })],
-  transports: { [anvil.id]: http(anvil.rpcUrls.default.http[0]) },
+  transports: {
+    [anvil.id]: http(localDeployment.rpcUrl),
+    [sepolia.id]: http(publicDeployment.rpcUrl),
+  },
 })
 
 export const queryClient = new QueryClient()
